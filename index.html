@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoRadar-XR: Simulasi Model Pantulan Metode GPR</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Font Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            nusantara: {
+              gold: '#D97706',
+              goldLight: '#FBBF24',
+              terracotta: '#C2410C',
+              darkBg: '#0B0F17',
+              panel: '#111827',
+              border: '#1F2937'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Pola Ornamen Geometris Nusantara Halus untuk Bingkai */
+    .nusantara-pattern {
+      background-image: radial-gradient(rgba(251, 191, 36, 0.14) 1px, transparent 1px),
+                        radial-gradient(rgba(194, 65, 12, 0.12) 1px, #0B0F17 1px);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+    }
+
+    .nusantara-border-top {
+      background: repeating-linear-gradient(
+        90deg,
+        #D97706 0px,
+        #D97706 12px,
+        #78350F 12px,
+        #78350F 16px,
+        #C2410C 16px,
+        #C2410C 28px,
+        #111827 28px,
+        #111827 32px
+      );
+      height: 4px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0F17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #D97706;
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      background: #1F2937;
+      height: 0.45rem;
+      border-radius: 9999px;
+      border: 1px solid #374151;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #FBBF24;
+      height: 1.1rem;
+      width: 1.1rem;
+      border-radius: 9999px;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.6);
+      border: 2px solid #78350F;
+    }
+  </style>
+</head>
+<body class="bg-nusantara-darkBg text-gray-100 font-sans min-h-screen flex flex-col overflow-x-hidden selection:bg-amber-500 selection:text-black">
+
+  <!-- Garis Ornamen Atas Nusantara -->
+  <div class="nusantara-border-top w-full shrink-0"></div>
+
+  <!-- HEADER UTAMA -->
+  <header class="bg-gray-900/95 border-b border-amber-500/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur-md">
+    <div class="flex items-center gap-3">
+      <!-- Ikon Radar & Candi SVG -->
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-700/30 border border-amber-500/40 flex items-center justify-center shadow-lg shadow-amber-900/20">
+        <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M12 2L4 7v2h16V7l-8-5z" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3 12h18" stroke-dasharray="2 2"/>
+          <path d="M5 15c2.5 4 11.5 4 14 0" stroke="#F59E0B" stroke-width="2"/>
+          <path d="M8 18c1.5 2.5 6.5 2.5 8 0" stroke="#EA580C" stroke-width="1.8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+            GeoRadar-<span class="text-amber-400">XR</span>
+          </h1>
+          <span class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
+            Arkeo-Geofisika Nusantara
+          </span>
+        </div>
+        <p class="text-xs text-gray-400">Simulasi Model Pantulan Gelombang EM &bull; Metode Ground Penetrating Radar (GPR)</p>
+      </div>
+    </div>
+
+    <!-- Status Durasi Pembelajaran & Kontrol Cepat -->
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <!-- Timer Sesi 15-20 Menit -->
+      <div class="flex items-center gap-2 bg-gray-800/90 border border-gray-700 px-3 py-1.5 rounded-xl text-xs">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-gray-400 hidden md:inline">Sesi Belajar (Target 15-20m):</span>
+        <span id="sessionTimer" class="font-mono font-semibold text-amber-300">00:00</span>
+      </div>
+
+      <!-- Progres Tahap -->
+      <div class="flex items-center gap-1.5 bg-gray-800/90 border border-gray-700 px-3 py-1.5 rounded-xl text-xs">
+        <span class="text-gray-400">Progres:</span>
+        <span id="progressBadge" class="font-mono font-semibold text-emerald-400">1/3</span>
+      </div>
+
+      <!-- Tombol Panduan -->
+      <button id="btnHelp" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-medium transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Panduan</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KONTAINER UTAMA -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4 max-w-[1600px] w-full mx-auto">
+
+    <!-- KOLOM KIRI / TENGAH (7 Kolom di Desktop): VISUALISASI 3D/VR/AR & RADARGRAM -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- PANEL 1: VIEWPORT 3D SUBSURFACE & SIMULASI AR/VR -->
+      <section class="bg-gray-900/90 border border-gray-800 rounded-2xl overflow-hidden shadow-xl flex flex-col relative">
+        <!-- Toolbar Atas Viewport 3D -->
+        <div class="px-4 py-2.5 bg-gray-900 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 z-10">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/></svg>
+              Penampang Bawah Permukaan 3D
+            </span>
+          </div>
+
+          <!-- Switcher Mode VR/3D Eksplorasi vs AR Kamera Lapangan -->
+          <div class="flex items-center gap-1.5 bg-gray-950 p-1 rounded-xl border border-gray-800">
+            <button id="btnModeVR" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500 text-gray-950 shadow transition">
+              Mode 3D / VR
+            </button>
+            <button id="btnModeAR" class="px-2.5 py-1 rounded-lg text-xs font-medium text-gray-300 hover:text-white transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              Mode AR Lapangan
+            </button>
+            <button id="btnResetCam" title="Reset Sudut Kamera" class="p-1.5 rounded-lg text-gray-400 hover:text-amber-400 hover:bg-gray-800 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Kontainer Canvas Three.js + Latar Video AR -->
+        <div id="threeContainer" class="relative w-full h-[320px] sm:h-[380px] bg-gray-950 select-none overflow-hidden">
+          <!-- Video Element untuk Simulasi AR Kamera Nyata (jika diizinkan browser) -->
+          <video id="arVideoFeed" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover opacity-65"></video>
+
+          <!-- Overlay HUD AR Grid jika Kamera Tidak Tersedia / Aktif -->
+          <div id="arHudOverlay" class="hidden pointer-events-none absolute inset-0 z-10 border-2 border-amber-400/50 m-3 rounded-xl">
+            <div class="absolute top-2 left-3 bg-black/70 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-amber-500/40 text-[11px] font-mono text-amber-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+              <span>AR SURFACE TRACKING &bull; SITUS ARKEOLOGI LOKAL</span>
+            </div>
+            <!-- Sudut Bidik AR -->
+            <div class="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-amber-400"></div>
+            <div class="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-amber-400"></div>
+            <div class="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-amber-400"></div>
+          </div>
+
+          <!-- Canvas Three.js akan disuntikkan ke sini -->
+
+          <!-- Badge Legenda Gelombang & Keterangan Interaksi Mouse/Touch -->
+          <div class="absolute bottom-3 left-3 z-10 bg-gray-900/85 backdrop-blur-md border border-gray-700/80 rounded-xl p-2.5 text-[11px] space-y-1 pointer-events-none">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-1.5 rounded bg-cyan-400 inline-block"></span>
+              <span class="text-gray-300">Pulsa Tx (Gelombang Datang)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-1.5 rounded bg-amber-400 inline-block"></span>
+              <span class="text-gray-300">Gelombang Pantul ke Rx</span>
+            </div>
+            <div class="text-gray-400 pt-0.5 border-t border-gray-800">
+              Seret 3D untuk memutar &bull; Scroll/Cubit untuk zoom
+            </div>
+          </div>
+
+          <!-- Status Telemetri Posisi Alat di Sudut Kanan Bawah -->
+          <div class="absolute bottom-3 right-3 z-10 bg-gray-900/85 backdrop-blur-md border border-amber-500/30 rounded-xl px-3 py-2 text-right font-mono text-xs pointer-events-none">
+            <div class="text-gray-400 text-[10px]">POSISI LINTASAN (X)</div>
+            <div id="hudPosX" class="text-amber-400 font-bold text-sm">2.00 m</div>
+            <div id="hudVelocity" class="text-[10px] text-cyan-300 mt-0.5">v = 0.087 m/ns</div>
+          </div>
+        </div>
+
+        <!-- KONTROL SLIDER LINTASAN GPR (X: 0m - 10m) -->
+        <div class="p-3.5 bg-gray-900 border-t border-gray-800 flex flex-col sm:flex-row items-center gap-3">
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button id="btnAutoScan" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold text-xs transition flex items-center gap-1.5 shadow-md shadow-amber-500/20 shrink-0">
+              <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+              <span id="txtAutoScan">Auto-Scan</span>
+            </button>
+            <button id="btnClearRadargram" class="px-2.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 text-xs transition shrink-0" title="Bersihkan Jejak Radargram">
+              Reset Scan
+            </button>
+          </div>
+
+          <div class="flex-1 w-full flex items-center gap-3">
+            <span class="text-xs font-mono text-gray-400">0m</span>
+            <input id="sliderPosX" type="range" min="0" max="10" step="0.05" value="2.0" class="w-full" />
+            <span class="text-xs font-mono text-gray-400">10m</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: RADARGRAM REAL-TIME (B-SCAN & A-SCAN) -->
+      <section class="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              Akuisisi Radargram Real-Time (B-Scan &amp; Trace A-Scan)
+            </h2>
+            <p class="text-xs text-gray-400">Kurva hiperbola terbentuk berdasarkan waktu tempuh dua arah $TWT = \frac{2\sqrt{d^2 + (x - x_0)^2}}{v}$</p>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] font-mono">
+            <span class="px-2 py-1 rounded-lg bg-gray-800 border border-gray-700 text-cyan-300" id="badgeTWT">TWT Target: -- ns</span>
+            <span class="px-2 py-1 rounded-lg bg-gray-800 border border-gray-700 text-amber-300" id="badgePolarity">Fasa: --</span>
+          </div>
+        </div>
+
+        <!-- Grid Canvas B-Scan (Kiri) dan A-Scan (Kanan) -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <!-- B-Scan Canvas -->
+          <div class="sm:col-span-9 bg-gray-950 rounded-xl border border-gray-800 p-2 relative">
+            <div class="flex justify-between text-[10px] font-mono text-gray-400 mb-1 px-1">
+              <span>B-SCAN RADARGRAM (Jarak Lintasan X vs Waktu TWT)</span>
+              <span id="maxTwtLabel">0 - 80 ns</span>
+            </div>
+            <div class="w-full h-[210px] relative">
+              <canvas id="bScanCanvas" class="w-full h-full rounded-lg block"></canvas>
+            </div>
+          </div>
+
+          <!-- A-Scan Trace Canvas -->
+          <div class="sm:col-span-3 bg-gray-950 rounded-xl border border-gray-800 p-2 flex flex-col">
+            <div class="text-[10px] font-mono text-gray-400 mb-1 text-center">
+              A-SCAN (Amplitudo)
+            </div>
+            <div class="w-full h-[210px] relative flex-1">
+              <canvas id="aScanCanvas" class="w-full h-full rounded-lg block"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- KOLOM KANAN (5 Kolom di Desktop): 3 TITIK INTERAKSI AKTIF & KEARIFAN LOKAL -->
+    <div class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- KARTU KONTEKS KEARIFAN LOKAL -->
+      <section class="bg-gradient-to-br from-amber-950/40 via-gray-900 to-orange-950/30 border border-amber-500/30 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-start gap-3">
+          <div class="p-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+          </div>
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">Misi Pelestarian Situs Budaya (Non-Destruktif)</h2>
+            <p class="text-xs text-gray-300 mt-1 leading-relaxed">
+              Sebagai ahli geofisika, Anda ditugaskan memetakan peninggalan sejarah di bawah lapisan tanah endapan lokal (Gambut/Aluvial) <strong>tanpa melakukan penggalian perusak</strong>. Identifikasi struktur bata candi kuno, rongga ruang bawah tanah, atau artefak logam pusaka melalui analisis gelombang pantul GPR.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- NAVIGASI 3 TITIK INTERAKSI AKTIF (TABS) -->
+      <section class="bg-gray-900/95 border border-gray-800 rounded-2xl shadow-xl flex-1 flex flex-col overflow-hidden">
+        <!-- Tab Headers -->
+        <div class="grid grid-cols-3 border-b border-gray-800 bg-gray-950/60 p-1.5 gap-1.5">
+          <button data-tab="1" class="tab-btn active-tab py-2.5 px-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 bg-amber-500 text-gray-950 shadow">
+            <span class="text-[10px] uppercase opacity-80">Tahap 1 (5m)</span>
+            <span>Kalibrasi Medium</span>
+          </button>
+          <button data-tab="2" class="tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 text-gray-400 hover:text-white hover:bg-gray-800/70">
+            <span class="text-[10px] uppercase opacity-80">Tahap 2 (7m)</span>
+            <span>Analisis Fasa</span>
+          </button>
+          <button data-tab="3" class="tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 text-gray-400 hover:text-white hover:bg-gray-800/70">
+            <span class="text-[10px] uppercase opacity-80">Tahap 3 (8m)</span>
+            <span>Tantangan GenAI</span>
+          </button>
+        </div>
+
+        <!-- KONTEN TAB 1: KALIBRASI ANTENA & MEDIUM TANAH -->
+        <div id="tabContent1" class="tab-content p-4 space-y-4 flex-1 overflow-y-auto">
+          <div class="border-l-2 border-amber-400 pl-3">
+            <h3 class="text-sm font-bold text-white">Titik Interaksi 1: Kalibrasi Frekuensi &amp; Tanah Lokal</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Atur parameter fisik antena dan kondisi tanah endapan situs untuk mengamati kompromi (*trade-off*) antara kedalaman penetrasi dan resolusi vertikal.</p>
+          </div>
+
+          <!-- Pilihan Frekuensi Antena -->
+          <div class="space-y-2">
+            <label class="text-xs font-semibold text-gray-300 flex justify-between">
+              <span>1. Frekuensi Pusat Antena GPR</span>
+              <span id="lblFreqRes" class="text-amber-400 font-mono">400 MHz (Sedang)</span>
+            </label>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-freq="100" class="freq-btn p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 text-left transition">
+                <div class="font-mono font-bold text-sm text-white">100 MHz</div>
+                <div class="text-[10px] text-gray-400 mt-0.5">Penetrasi Dalam, Resolusi Rendah</div>
+              </button>
+              <button data-freq="400" class="freq-btn p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
+                <div class="font-mono font-bold text-sm text-amber-300">400 MHz</div>
+                <div class="text-[10px] text-amber-200/80 mt-0.5">Seimbang (Arkeologi Dangkal)</div>
+              </button>
+              <button data-freq="900" class="freq-btn p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 text-left transition">
+                <div class="font-mono font-bold text-sm text-white">900 MHz</div>
+                <div class="text-[10px] text-gray-400 mt-0.5">Resolusi Tinggi, Cepat Teredam</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Pilihan Jenis Tanah Lokal -->
+          <div class="space-y-2">
+            <label class="text-xs font-semibold text-gray-300 flex justify-between">
+              <span>2. Jenis Lapisan Tanah Dominan Situs</span>
+              <span id="lblSoilEps" class="text-cyan-400 font-mono">&epsilon;r = 12</span>
+            </label>
+            <div class="space-y-2">
+              <button data-soil="gambut" class="soil-btn w-full p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 flex items-center justify-between transition">
+                <div class="text-left">
+                  <div class="text-xs font-bold text-white">Tanah Gambut Basah (Lahan Basah)</div>
+                  <div class="text-[11px] text-gray-400">Kadar air tinggi, atenuasi kuat, kecepatan lambat</div>
+                </div>
+                <span class="font-mono text-xs px-2 py-1 rounded-lg bg-gray-900 text-cyan-300 border border-gray-700">&epsilon;r = 25</span>
+              </button>
+
+              <button data-soil="aluvial" class="soil-btn w-full p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 flex items-center justify-between transition">
+                <div class="text-left">
+                  <div class="text-xs font-bold text-amber-300">Lempung Aluvial Lembap (Dataran Sungai)</div>
+                  <div class="text-[11px] text-amber-200/80">Umum pada situs candi/keraton pesisir &amp; sungai</div>
+                </div>
+                <span class="font-mono text-xs px-2 py-1 rounded-lg bg-gray-900 text-amber-300 border border-amber-500/40">&epsilon;r = 12</span>
+              </button>
+
+              <button data-soil="pasir" class="soil-btn w-full p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 flex items-center justify-between transition">
+                <div class="text-left">
+                  <div class="text-xs font-bold text-white">Pasir Kuarsa Kering</div>
+                  <div class="text-[11px] text-gray-400">Konduktivitas rendah, sinyal menembus sangat jernih</div>
+                </div>
+                <span class="font-mono text-xs px-2 py-1 rounded-lg bg-gray-900 text-cyan-300 border border-gray-700">&epsilon;r = 4</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Fisika Real-Time -->
+          <div class="bg-gray-950/90 border border-gray-800 rounded-xl p-3 space-y-1.5 text-xs">
+            <div class="font-semibold text-amber-400">Analisis Parameter Fisika Saat Ini:</div>
+            <div class="grid grid-cols-2 gap-2 font-mono text-[11px]">
+              <div class="bg-gray-900 p-2 rounded-lg">
+                <span class="text-gray-400 block">Kecepatan Gelombang (v):</span>
+                <span id="calcVel" class="text-white font-bold">0.0866 m/ns</span>
+              </div>
+              <div class="bg-gray-900 p-2 rounded-lg">
+                <span class="text-gray-400 block">Resolusi Vertikal (&lambda;/4):</span>
+                <span id="calcRes" class="text-white font-bold">0.054 m</span>
+              </div>
+            </div>
+            <p id="physicsInsight1" class="text-[11px] text-gray-300 pt-1 leading-relaxed">
+              Dengan frekuensi 400 MHz pada Lempung Aluvial (&epsilon;r=12), gelombang mampu mendeteksi struktur bata pada kedalaman 1–3 meter dengan resolusi optimal.
+            </p>
+          </div>
+
+          <button onclick="switchTab(2)" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-gray-950 font-bold text-xs shadow-lg transition">
+            Lanjut ke Tahap 2: Analisis Polaritas &amp; Fasa &rarr;
+          </button>
+        </div>
+
+        <!-- KONTEN TAB 2: AKUISISI LINTASAN & ANALISIS POLARITAS -->
+        <div id="tabContent2" class="tab-content hidden p-4 space-y-4 flex-1 overflow-y-auto">
+          <div class="border-l-2 border-amber-400 pl-3">
+            <h3 class="text-sm font-bold text-white">Titik Interaksi 2: Objek Anomali &amp; Pembalikan Fasa</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Ubah jenis benda cagar budaya yang tertimbun dan geser alat GPR tepat di atasnya untuk melihat perubahan koefisien refleksi ($R$).</p>
+          </div>
+
+          <!-- Pilihan Objek Bawah Tanah (Eksplorasi) -->
+          <div class="space-y-2">
+            <label class="text-xs font-semibold text-gray-300">Pilih Objek Arkeologi Tertimbun (x&#8320; = 5.0 m, d = 1.6 m):</label>
+            <div class="grid grid-cols-1 gap-2">
+              <button data-target="bata" class="target-btn p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 flex items-center justify-between transition">
+                <div class="text-left">
+                  <div class="text-xs font-bold text-amber-300">Struktur Fondasi Bata Candi Kuno</div>
+                  <div class="text-[11px] text-gray-300">Bata terakota padat &bull; Permitivitas sedang (&epsilon;r &approx; 6)</div>
+                </div>
+                <span class="font-mono text-xs px-2 py-1 rounded bg-gray-900 text-amber-300">&epsilon;r = 6</span>
+              </button>
+
+              <button data-target="rongga" class="target-btn p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 flex items-center justify-between transition">
+                <div class="text-left">
+                  <div class="text-xs font-bold text-white">Rongga Ruang / Terowongan Bawah Tanah</div>
+                  <div class="text-[11px] text-gray-400">Terisi udara kosong &bull; Permitivitas sangat rendah (&epsilon;r = 1)</div>
+                </div>
+                <span class="font-mono text-xs px-2 py-1 rounded bg-gray-900 text-cyan-300">&epsilon;r = 1</span>
+              </button>
+
+              <button data-target="logam" class="target-btn p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 flex items-center justify-between transition">
+                <div class="text-left">
+                  <div class="text-xs font-bold text-white">Artefak Peti Logam / Pusaka Perunggu</div>
+                  <div class="text-[11px] text-gray-400">Konduktor sempurna &bull; Pantulan total sangat kuat (&epsilon;r &rarr; &infin;)</div>
+                </div>
+                <span class="font-mono text-xs px-2 py-1 rounded bg-gray-900 text-rose-300">Konduktor</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Rumus & Penjelasan Koefisien Refleksi -->
+          <div class="bg-gray-950 border border-gray-800 rounded-xl p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-amber-400">Koefisien Refleksi (R):</span>
+              <span id="reflectionCoeffVal" class="font-mono font-bold text-sm px-2 py-0.5 rounded bg-gray-900 text-emerald-400">R = +0.17</span>
+            </div>
+            <div class="font-mono text-[11px] text-gray-400 bg-gray-900/80 p-2 rounded-lg text-center">
+              R = (&radic;&epsilon;r&#8321; &minus; &radic;&epsilon;r&#8322;) / (&radic;&epsilon;r&#8321; + &radic;&epsilon;r&#8322;)
+            </div>
+            <p id="phaseExplanation" class="text-[11px] text-gray-300 leading-relaxed">
+              Karena &epsilon;r tanah (12) &gt; &epsilon;r bata (6), nilai <strong>R bernilai positif</strong>. Gelombang pantul memiliki <strong>polaritas normal (se-fasa)</strong> dengan gelombang datang.
+            </p>
+          </div>
+
+          <!-- Tombol Aksi Cepat Posisikan Alat Tepat di Atas Target -->
+          <button id="btnSnapToTarget" class="w-full py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition">
+            Geser Alat GPR Tepat di Puncak Hiperbola (x = 5.0 m)
+          </button>
+
+          <button onclick="switchTab(3)" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-gray-950 font-bold text-xs shadow-lg transition">
+            Lanjut ke Tahap 3: Tantangan Interpretasi GenAI &rarr;
+          </button>
+        </div>
+
+        <!-- KONTEN TAB 3: GENERATOR SKENARIO GENAI & VALIDASI INTERPRETASI -->
+        <div id="tabContent3" class="tab-content hidden p-4 space-y-3.5 flex-1 overflow-y-auto">
+          <div class="border-l-2 border-amber-400 pl-3 flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">Titik Interaksi 3: Tantangan Kasus GenAI</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Objek 3D disembunyikan! Gunakan data radargram B-Scan untuk memprediksi posisi, kedalaman, dan jenis artefak.</p>
+            </div>
+          </div>
+
+          <!-- Tombol Generate Skenario Baru (GenAI) -->
+          <div class="bg-gradient-to-r from-indigo-950/60 to-purple-950/50 border border-indigo-500/40 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                Generator Kasus Sintetik GenAI
+              </span>
+              <span id="scenarioIdBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-900/80 text-indigo-200 border border-indigo-500/30">
+                Kasus #01
+              </span>
+            </div>
+            <p id="aiNarrativeText" class="text-[11px] text-gray-300 leading-relaxed">
+              Klik tombol di bawah untuk membangkitkan skenario survei lapangan acak baru lengkap dengan laporan konteks arkeologi lokal.
+            </p>
+            <button id="btnGenerateAI" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition flex items-center justify-center gap-2 shadow-md">
+              <svg id="aiSpinner" class="hidden animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+              <span>Generate Skenario Baru (GenAI)</span>
+            </button>
+          </div>
+
+          <!-- Form Input Prediksi Mahasiswa -->
+          <div class="space-y-2.5 bg-gray-950/80 border border-gray-800 rounded-xl p-3">
+            <div class="text-xs font-semibold text-amber-400 flex items-center justify-between">
+              <span>Input Interpretasi &amp; Pin 3D Prediksi:</span>
+              <span class="text-[10px] font-mono text-gray-400">Pin Kuning muncul di 3D</span>
+            </div>
+
+            <!-- Parameter Tanah Skenario -->
+            <div class="text-[11px] bg-gray-900 px-2.5 py-1.5 rounded-lg flex justify-between font-mono">
+              <span class="text-gray-400">Medium Skenario:</span>
+              <span id="challengeSoilInfo" class="text-cyan-300 font-semibold">Lempung Aluvial (&epsilon;r = 12)</span>
+            </div>
+
+            <!-- Input Posisi X dan Kedalaman d -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Posisi Puncak X (m):</label>
+                <input id="inputGuessX" type="number" step="0.1" min="0.5" max="9.5" value="5.0" class="w-full bg-gray-900 border border-gray-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Kedalaman Target d (m):</label>
+                <input id="inputGuessD" type="number" step="0.1" min="0.3" max="3.5" value="1.5" class="w-full bg-gray-900 border border-gray-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white outline-none" />
+              </div>
+            </div>
+
+            <!-- Pilihan Jenis Objek Berdasarkan Polaritas Fasa -->
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Identifikasi Jenis Objek (Cek Fasa A-Scan):</label>
+              <select id="inputGuessType" class="w-full bg-gray-900 border border-gray-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                <option value="bata">Struktur Bata Candi Kuno (Fasa Normal, Amplitudo Sedang)</option>
+                <option value="rongga">Rongga Ruang Bawah Tanah (Fasa Normal Kuat, &epsilon;r=1)</option>
+                <option value="logam">Artefak Logam Pusaka (Pembalikan Fasa / Polaritas Terbalik)</option>
+              </select>
+            </div>
+
+            <!-- Kalkulator Bantu Cepat -->
+            <div class="text-[10px] text-gray-400 font-mono bg-gray-900/60 p-2 rounded-lg">
+              Petunjuk: Hitung v = 0.3 / &radic;&epsilon;r (m/ns), lalu d = (v &times; TWT_puncak) / 2.
+            </div>
+
+            <button id="btnVerifyAnswer" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-900/30">
+              Verifikasi Jawaban &amp; Buka Penampang 3D
+            </button>
+          </div>
+
+          <!-- Hasil Evaluasi & Umpan Balik Analitis -->
+          <div id="feedbackBox" class="hidden rounded-xl p-3 border text-xs space-y-1.5">
+            <div class="flex items-center justify-between font-bold">
+              <span id="feedbackTitle">Skor Akurasi: 95%</span>
+              <span id="feedbackScoreBadge" class="px-2 py-0.5 rounded font-mono text-[11px]">SANGAT AKURAT</span>
+            </div>
+            <p id="feedbackBody" class="text-[11px] leading-relaxed"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL PANDUAN SINGKAT (MENGGANTIKAN ALERT) -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-gray-900 border border-amber-500/40 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 class="text-base font-bold text-amber-400">Panduan Pembelajaran GeoRadar-XR</h3>
+        <button id="btnCloseHelp" class="text-gray-400 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-2.5 text-xs text-gray-300 leading-relaxed">
+        <p><strong>1. Eksplorasi 3D &amp; AR:</strong> Seret layar 3D untuk memutar penampang tanah. Klik <em>Mode AR Lapangan</em> untuk mengaktifkan simulasi kamera AR di atas permukaan tanah.</p>
+        <p><strong>2. Akuisisi Radargram:</strong> Geser slider lintasan (0m–10m) atau klik <em>Auto-Scan</em>. Perhatikan bagaimana gelombang elektromagnetik memantul pada objek dan membentuk kurva hiperbola di B-Scan.</p>
+        <p><strong>3. Selesaikan 3 Tahap Belajar (15–20 Menit):</strong></p>
+        <ul class="list-disc pl-5 space-y-1 text-gray-400">
+          <li><strong>Tahap 1:</strong> Uji pengaruh frekuensi antena (100/400/900 MHz) &amp; permitivitas tanah lokal (&epsilon;r).</li>
+          <li><strong>Tahap 2:</strong> Amati pembalikan fasa gelombang pada A-Scan untuk membedakan bata kuno, rongga udara, dan logam pusaka.</li>
+          <li><strong>Tahap 3:</strong> Klik <em>Generate Skenario Baru (GenAI)</em>, hitung kedalaman target dari TWT puncak hiperbola, dan verifikasi prediksi Anda.</li>
+        </ul>
+      </div>
+      <button id="btnGotItHelp" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs transition">
+        Mulai Eksplorasi Simulasi
+      </button>
+    </div>
+  </div>
+
+  <!-- SCRIPT UTAMA SIMULASI FISIKA GPR, THREE.JS 3D/AR, & GENAI -->
+  <script>
+    // =========================================================================
+    // 1. STATE & KONSTANTA FISIKA GELOMBANG ELEKTROMAGNETIK (GPR)
+    // =========================================================================
+    const C_LIGHT = 0.3; // Kecepatan cahaya di ruang hampa dalam meter/nanodetik (m/ns)
+
+    const SOIL_TYPES = {
+      gambut: {
+        name: 'Tanah Gambut Basah',
+        eps: 25,
+        attenuation: 0.55,
+        colorHex: 0x3b281c,
+        topColorHex: 0x2d4a22,
+        desc: 'Kadar air sangat tinggi memperlambat gelombang EM secara drastis dan meredam energi pantulan pada kedalaman > 2m.'
+      },
+      aluvial: {
+        name: 'Lempung Aluvial Lembap',
+        eps: 12,
+        attenuation: 0.28,
+        colorHex: 0x6b4c35,
+        topColorHex: 0x4d6b32,
+        desc: 'Komposisi lempung-lanau endapan sungai memberikan kecepatan moderat dan kontras dielektrik yang baik untuk struktur bata.'
+      },
+      pasir: {
+        name: 'Pasir Kuarsa Kering',
+        eps: 4,
+        attenuation: 0.08,
+        colorHex: 0xb89660,
+        topColorHex: 0x7c8c42,
+        desc: 'Medium sangat transparan terhadap gelombang radar; rambatan sangat cepat dengan atenuasi minimal.'
+      }
+    };
+
+    const TARGET_TYPES = {
+      bata: {
+        name: 'Struktur Fondasi Bata Candi Kuno',
+        eps: 6,
+        isMetal: false,
+        colorHex: 0xc2410c,
+        shape: 'box',
+        desc: 'Bata terakota memiliki permitivitas lebih rendah dibanding tanah lembap, menghasilkan koefisien refleksi positif (fasa normal).'
+      },
+      rongga: {
+        name: 'Rongga Ruang Bawah Tanah Kuno',
+        eps: 1,
+        isMetal: false,
+        colorHex: 0x0ea5e9,
+        shape: 'cylinder',
+        desc: 'Rongga berisi udara (&epsilon;r = 1) menciptakan kontras dielektrik tinggi dengan tanah sekitar, menghasilkan pantulan kuat se-fasa.'
+      },
+      logam: {
+        name: 'Artefak Peti Logam / Pusaka Perunggu',
+        eps: 1000, // Konduktor ideal -> R mendekati -1
+        isMetal: true,
+        colorHex: 0xfbbf24,
+        shape: 'chest',
+        desc: 'Logam bersifat konduktif sempurna sehingga memantulkan hampir 100% energi dengan pembalikan fasa 180° (polaritas terbalik).'
+      }
+    };
+
+    const state = {
+      activeTab: 1,
+      visitedTabs: new Set([1]),
+      posX: 2.0,           // Posisi lintasan GPR (0 - 10 m)
+      isAutoScanning: false,
+      scanDir: 1,
+      freqMHz: 400,        // 100, 400, 900 MHz
+      soilKey: 'aluvial',
+      targetKey: 'bata',
+      targetX: 5.0,        // Posisi horizontal objek bawah tanah (m)
+      targetD: 1.6,        // Kedalaman objek bawah tanah (m)
+      isChallengeMode: false,
+      targetHidden: false,
+      guessX: 5.0,
+      guessD: 1.5,
+      isARMode: false,
+      scannedColumns: new Map(), // Menyimpan riwayat A-scan pada tiap posisi X untuk B-scan
+      scenarioCounter: 1,
+      sessionSeconds: 0
+    };
+
+    // =========================================================================
+    // 2. FUNGSI PERHITUNGAN FISIKA GPR
+    // =========================================================================
+    function getWaveVelocity() {
+      const epsSoil = SOIL_TYPES[state.soilKey].eps;
+      return C_LIGHT / Math.sqrt(epsSoil); // m/ns
+    }
+
+    function getReflectionCoefficient() {
+      const eps1 = SOIL_TYPES[state.soilKey].eps;
+      const target = TARGET_TYPES[state.targetKey];
+      if (target.isMetal) return -0.95; // Pembalikan fasa kuat pada konduktor logam
+      const eps2 = target.eps;
+      const n1 = Math.sqrt(eps1);
+      const n2 = Math.sqrt(eps2);
+      return (n1 - n2) / (n1 + n2);
+    }
+
+    function getPeakTWT() {
+      const v = getWaveVelocity();
+      return (2 * state.targetD) / v; // ns
+    }
+
+    function getTWTAtPosition(x) {
+      const v = getWaveVelocity();
+      const dx = x - state.targetX;
+      const slantRange = Math.sqrt(state.targetD * state.targetD + dx * dx);
+      return (2 * slantRange) / v; // Kurva hiperbola fisika
+    }
+
+    // Membangkitkan sinyal wavelet Ricker untuk trace A-scan pada posisi x
+    function computeAScanTrace(x, numSamples = 200, maxTWT = 80) {
+      const trace = new Float32Array(numSamples);
+      const soil = SOIL_TYPES[state.soilKey];
+      const R = getReflectionCoefficient();
+      const twtTarget = getTWTAtPosition(x);
+      const dx = Math.abs(x - state.targetX);
+
+      // Lebar pulsa bergantung pada frekuensi (frekuensi tinggi = pulsa sempit / resolusi tajam)
+      const pulseWidthNs = (400 / state.freqMHz) * 2.2;
+
+      // Faktor atenuasi kedalaman & frekuensi
+      const freqFactor = state.freqMHz / 400;
+      const attenFactor = Math.exp(-soil.attenuation * state.targetD * 0.45 * freqFactor);
+      // Penurunan amplitudo geometris saat alat menjauh dari puncak hiperbola
+      const directivity = Math.exp(-(dx * dx) / (2 * 2.4));
+
+      // Waktu pantul lapisan dasar bedrock (misal di kedalaman 3.6m)
+      const v = getWaveVelocity();
+      const twtBedrock = (2 * 3.6) / v;
+      const bedrockAtten = Math.exp(-soil.attenuation * 3.6 * 0.4 * freqFactor);
+
+      for (let i = 0; i < numSamples; i++) {
+        const t = (i / numSamples) * maxTWT; // waktu dalam ns
+        let amp = 0;
+
+        // 1. Gelombang Langsung (Direct Air/Ground Wave) di permukaan (t ~ 3-6 ns)
+        const tDirect = t - 4.0;
+        const uDirect = tDirect / (pulseWidthNs * 0.85);
+        amp += 0.85 * (1 - 2 * uDirect * uDirect) * Math.exp(-uDirect * uDirect);
+
+        // 2. Pantulan Objek Anomali Target (Hiperbola)
+        const tDiff = t - twtTarget;
+        if (Math.abs(tDiff) < pulseWidthNs * 3.5) {
+          const u = tDiff / pulseWidthNs;
+          const ricker = (1 - 2 * u * u) * Math.exp(-u * u);
+          amp += R * 2.4 * attenFactor * directivity * ricker;
+        }
+
+        // 3. Pantulan Lapisan Batuan Dasar (Bedrock) datar di bawah
+        const tBedDiff = t - twtBedrock;
+        if (Math.abs(tBedDiff) < pulseWidthNs * 3.5) {
+          const uBed = tBedDiff / (pulseWidthNs * 1.1);
+          const rickerBed = (1 - 2 * uBed * uBed) * Math.exp(-uBed * uBed);
+          amp += 0.35 * bedrockAtten * rickerBed;
+        }
+
+        // 4. Noise acak halus lapangan
+        const pseudoNoise = (Math.sin(x * 19.3 + i * 0.7) * 0.025);
+        trace[i] = amp + pseudoNoise;
+      }
+      return trace;
+    }
+
+    // =========================================================================
+    // 3. INISIALISASI VISUALISASI 3D THREE.JS (MODE 3D/VR & AR)
+    // =========================================================================
+    let scene, camera, renderer;
+    let soilBlockMesh, topGrassMesh, bedrockMesh;
+    let gprCartGroup, txWaveRing, rxWaveRing;
+    let targetMeshGroup, guessPinGroup;
+    let wavePulseProgress = 0;
+
+    // Variabel Kontrol Kamera Orbit Manual (Mouse & Touch)
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let camSpherical = { radius: 11.5, theta: 0.35, phi: 1.15 };
+
+    function initThreeJS() {
+      const container = document.getElementById('threeContainer');
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070b12);
+
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Pencahayaan
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffedd5, 0.95);
+      dirLight.position.set(6, 12, 8);
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0x38bdf8, 0.6, 20);
+      rimLight.position.set(-6, 3, -5);
+      scene.add(rimLight);
+
+      // Grid Referensi Permukaan
+      const gridHelper = new THREE.GridHelper(14, 14, 0xd97706, 0x1f2937);
+      gridHelper.position.y = -3.8;
+      scene.add(gridHelper);
+
+      // 1. BLOK PENAMPANG TANAH (Panjang 10m -> X dari -5 ke +5, Kedalaman 3.6m -> Y dari 0 ke -3.6)
+      const soilGeo = new THREE.BoxGeometry(10, 3.6, 2.6);
+      const soilMat = new THREE.MeshStandardMaterial({
+        color: SOIL_TYPES[state.soilKey].colorHex,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.85,
+        side: THREE.DoubleSide
+      });
+      soilBlockMesh = new THREE.Mesh(soilGeo, soilMat);
+      soilBlockMesh.position.set(0, -1.8, 0);
+      scene.add(soilBlockMesh);
+
+      // Garis tepi wireframe kotak tanah agar batas penampang sangat jelas
+      const edges = new THREE.EdgesGeometry(soilGeo);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.5 });
+      const soilWireframe = new THREE.LineSegments(edges, lineMat);
+      soilBlockMesh.add(soilWireframe);
+
+      // Lapisan Permukaan Rumput/Tanah Atas
+      const topGeo = new THREE.BoxGeometry(10.1, 0.14, 2.7);
+      const topMat = new THREE.MeshStandardMaterial({
+        color: SOIL_TYPES[state.soilKey].topColorHex,
+        roughness: 0.9
+      });
+      topGrassMesh = new THREE.Mesh(topGeo, topMat);
+      topGrassMesh.position.set(0, 0.05, 0);
+      scene.add(topGrassMesh);
+
+      // Lapisan Batuan Dasar (Bedrock) di bawah (Y = -3.6)
+      const bedGeo = new THREE.BoxGeometry(10.1, 0.25, 2.7);
+      const bedMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+      bedrockMesh = new THREE.Mesh(bedGeo, bedMat);
+      bedrockMesh.position.set(0, -3.72, 0);
+      scene.add(bedrockMesh);
+
+      // Penanda Skala Meter (0m, 2m, 4m, 6m, 8m, 10m) di tepi depan
+      for (let m = 0; m <= 10; m += 2) {
+        const tickGeo = new THREE.BoxGeometry(0.06, 0.2, 0.06);
+        const tickMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        const tick = new THREE.Mesh(tickGeo, tickMat);
+        tick.position.set(m - 5, 0.18, 1.38);
+        scene.add(tick);
+      }
+
+      // 2. UNIT ALAT GPR (ANTENA Tx & Rx DI ATAS PERMUKAAN)
+      gprCartGroup = new THREE.Group();
+      const cartBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.32, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.4, roughness: 0.3 })
+      );
+      cartBody.position.y = 0.34;
+      gprCartGroup.add(cartBody);
+
+      // Antena Tx (Merah/Cyan) & Rx (Kuning)
+      const txBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 0.12, 0.5),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+      );
+      txBox.position.set(-0.22, 0.16, 0);
+      gprCartGroup.add(txBox);
+
+      const rxBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 0.12, 0.5),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      rxBox.position.set(0.22, 0.16, 0);
+      gprCartGroup.add(rxBox);
+
+      // Roda Alat GPR
+      const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 16);
+      wheelGeo.rotateX(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+      [[-0.3, 0.35], [0.3, 0.35], [-0.3, -0.35], [0.3, -0.35]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(wx, 0.14, wz);
+        gprCartGroup.add(w);
+      });
+
+      // Pegangan Dorong Surveyor
+      const handleBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0x9ca3af })
+      );
+      handleBar.position.set(-0.48, 0.78, 0);
+      handleBar.rotation.z = 0.35;
+      gprCartGroup.add(handleBar);
+
+      scene.add(gprCartGroup);
+
+      // 3. VISUALISASI PULSA GELOMBANG EM (TX -> BAWAH & PANTULAN -> RX)
+      const txRingGeo = new THREE.RingGeometry(0.15, 0.24, 32, 1, Math.PI, Math.PI);
+      const txRingMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85
+      });
+      txWaveRing = new THREE.Mesh(txRingGeo, txRingMat);
+      scene.add(txWaveRing);
+
+      const rxRingGeo = new THREE.RingGeometry(0.15, 0.24, 32, 1, 0, Math.PI);
+      const rxRingMat = new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85
+      });
+      rxWaveRing = new THREE.Mesh(rxRingGeo, rxRingMat);
+      scene.add(rxWaveRing);
+
+      // 4. OBJEK ANOMALI ARKEOLOGI BAWAH TANAH
+      targetMeshGroup = new THREE.Group();
+      scene.add(targetMeshGroup);
+      rebuildTargetMesh();
+
+      // 5. PIN PREDIKSI MAHASISWA (UNTUK TAHAP 3 GENAI)
+      guessPinGroup = new THREE.Group();
+      const pinSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true })
+      );
+      const pinCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
+      guessPinGroup.add(pinSphere, pinCore);
+      guessPinGroup.visible = false;
+      scene.add(guessPinGroup);
+
+      setupThreePointerControls(renderer.domElement);
+      update3DPositions();
+    }
+
+    function rebuildTargetMesh() {
+      while (targetMeshGroup.children.length > 0) {
+        targetMeshGroup.remove(targetMeshGroup.children[0]);
+      }
+      const targetInfo = TARGET_TYPES[state.targetKey];
+      let geo;
+      if (targetInfo.shape === 'box') {
+        // Struktur susunan bata candi kuno
+        geo = new THREE.BoxGeometry(0.95, 0.42, 1.3);
+      } else if (targetInfo.shape === 'cylinder') {
+        // Terowongan / rongga silinder
+        geo = new THREE.CylinderGeometry(0.38, 0.38, 1.4, 24);
+        geo.rotateX(Math.PI / 2);
+      } else {
+        // Peti artefak logam pusaka
+        geo = new THREE.BoxGeometry(0.65, 0.45, 0.65);
+      }
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: targetInfo.colorHex,
+        metalness: targetInfo.isMetal ? 0.85 : 0.15,
+        roughness: targetInfo.isMetal ? 0.2 : 0.7,
+        emissive: targetInfo.colorHex,
+        emissiveIntensity: 0.18
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      targetMeshGroup.add(mesh);
+    }
+
+    function update3DPositions() {
+      if (!gprCartGroup) return;
+      // Konversi X (0..10m) ke koordinat Three.js (-5..+5)
+      const worldX = state.posX - 5.0;
+      gprCartGroup.position.set(worldX, 0.12, 0);
+
+      // Posisi Objek Bawah Tanah
+      const targetWorldX = state.targetX - 5.0;
+      const targetWorldY = -state.targetD;
+      targetMeshGroup.position.set(targetWorldX, targetWorldY, 0);
+      targetMeshGroup.visible = !state.targetHidden;
+
+      // Posisi Pin Prediksi Tahap 3
+      guessPinGroup.position.set(state.guessX - 5.0, -state.guessD, 0);
+      guessPinGroup.visible = (state.activeTab === 3);
+
+      // Update Warna Tanah sesuai pilihan
+      const soil = SOIL_TYPES[state.soilKey];
+      soilBlockMesh.material.color.setHex(soil.colorHex);
+      topGrassMesh.material.color.setHex(soil.topColorHex);
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      const { radius, theta, phi } = camSpherical;
+      camera.position.x = radius * Math.sin(phi) * Math.sin(theta);
+      camera.position.y = radius * Math.cos(phi) - 1.0;
+      camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
+      camera.lookAt(0, -1.5, 0);
+    }
+
+    function setupThreePointerControls(domEl) {
+      domEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('pointerup', () => {
+        isDragging = false;
+      });
+      domEl.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+
+        camSpherical.theta -= dx * 0.008;
+        camSpherical.phi = Math.max(0.25, Math.min(Math.PI / 2 + 0.35, camSpherical.phi - dy * 0.008));
+        updateCameraPosition();
+      });
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camSpherical.radius = Math.max(5.5, Math.min(18, camSpherical.radius + e.deltaY * 0.006));
+        updateCameraPosition();
+      }, { passive: false });
+    }
+
+    // =========================================================================
+    // 4. RENDERING RADARGRAM 2D (B-SCAN & A-SCAN)
+    // =========================================================================
+    function recordScanAtCurrentPosition() {
+      // Kuantisasi posisi X ke kelipatan 0.05m (total 201 kolom)
+      const colIndex = Math.round(state.posX * 20);
+      const trace = computeAScanTrace(state.posX, 180, 80);
+      state.scannedColumns.set(colIndex, trace);
+    }
+
+    function renderRadargrams() {
+      renderBScan();
+      renderAScan();
+    }
+
+    function renderBScan() {
+      const canvas = document.getElementById('bScanCanvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+      }
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // Latar belakang gelap radargram
+      ctx.fillStyle = '#06090f';
+      ctx.fillRect(0, 0, w, h);
+
+      // Grid bantu waktu & jarak
+      ctx.strokeStyle = 'rgba(55, 65, 81, 0.35)';
+      ctx.lineWidth = 1;
+      for (let gx = 1; gx < 10; gx++) {
+        const px = (gx / 10) * w;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, h);
+        ctx.stroke();
+      }
+      for (let gy = 1; gy < 4; gy++) {
+        const py = (gy / 4) * h;
+        ctx.beginPath();
+        ctx.moveTo(0, py);
+        ctx.lineTo(w, py);
+        ctx.stroke();
+      }
+
+      // Gambar setiap kolom B-Scan yang sudah di-scan
+      const totalCols = 200;
+      const colWidth = Math.ceil(w / totalCols) + 1;
+
+      state.scannedColumns.forEach((trace, colIdx) => {
+        const px = (colIdx / totalCols) * w;
+        const numSamples = trace.length;
+        const rowHeight = h / numSamples;
+
+        for (let s = 0; s < numSamples; s++) {
+          const val = Math.max(-1, Math.min(1, trace[s]));
+          // Skema warna geofisika klasik: Amplitudo Positif = Putih/Kuning Emas, Negatif = Biru/Cyan Gelap, Nol = Abu-abu gelap
+          let r, g, b;
+          if (val >= 0) {
+            r = Math.floor(20 + val * 235);
+            g = Math.floor(25 + val * 185);
+            b = Math.floor(35 + val * 40);
+          } else {
+            const absV = Math.abs(val);
+            r = Math.floor(20 - absV * 15);
+            g = Math.floor(25 + absV * 140);
+            b = Math.floor(35 + absV * 215);
+          }
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(px, s * rowHeight, colWidth, Math.ceil(rowHeight));
+        }
+      });
+
+      // Garis vertikal indikator posisi alat GPR saat ini
+      const curX = (state.posX / 10) * w;
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(curX, 0);
+      ctx.lineTo(curX, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Label sumbu Y (Waktu TWT)
+      ctx.fillStyle = '#9CA3AF';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText('0 ns', 6, 12);
+      ctx.fillText('20 ns', 6, h * 0.25 - 3);
+      ctx.fillText('40 ns', 6, h * 0.50 - 3);
+      ctx.fillText('60 ns', 6, h * 0.75 - 3);
+    }
+
+    function renderAScan() {
+      const canvas = document.getElementById('aScanCanvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+      }
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.fillStyle = '#06090f';
+      ctx.fillRect(0, 0, w, h);
+
+      const midX = w / 2;
+
+      // Garis tengah nol amplitudo
+      ctx.strokeStyle = '#374151';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(midX, 0);
+      ctx.lineTo(midX, h);
+      ctx.stroke();
+
+      const trace = computeAScanTrace(state.posX, 180, 80);
+      const numSamples = trace.length;
+
+      // Isi area positif (Emas) & negatif (Cyan)
+      ctx.beginPath();
+      ctx.moveTo(midX, 0);
+      for (let i = 0; i < numSamples; i++) {
+        const y = (i / numSamples) * h;
+        const x = midX + trace[i] * (w * 0.42);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(midX, h);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+      ctx.fill();
+
+      // Garis kurva wiggle A-Scan
+      ctx.strokeStyle = '#22D3EE';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < numSamples; i++) {
+        const y = (i / numSamples) * h;
+        const x = midX + trace[i] * (w * 0.42);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Tandai garis horizontal TWT target pada A-scan
+      const twtHere = getTWTAtPosition(state.posX);
+      if (twtHere <= 80) {
+        const markerY = (twtHere / 80) * h;
+        ctx.strokeStyle = '#F59E0B';
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(0, markerY);
+        ctx.lineTo(w, markerY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // =========================================================================
+    // 5. UPDATE UI TELEMETRI & LOGIKA INTERAKSI 3 TAHAP
+    // =========================================================================
+    function updateAllUI() {
+      const v = getWaveVelocity();
+      const R = getReflectionCoefficient();
+      const twtPeak = getPeakTWT();
+      const lambda = v / (state.freqMHz / 1000); // meter
+      const vertRes = lambda / 4;
+
+      // HUD Viewport 3D
+      document.getElementById('hudPosX').textContent = `${state.posX.toFixed(2)} m`;
+      document.getElementById('hudVelocity').textContent = `v = ${v.toFixed(3)} m/ns`;
+
+      // Badge Radargram
+      document.getElementById('badgeTWT').textContent = `TWT Puncak: ${twtPeak.toFixed(1)} ns`;
+      const polarityText = R < 0 ? `Terbalik (R=${R.toFixed(2)})` : `Normal (R=+${R.toFixed(2)})`;
+      document.getElementById('badgePolarity').textContent = `Fasa: ${polarityText}`;
+
+      // Tahap 1 Info
+      document.getElementById('lblFreqRes').textContent = `${state.freqMHz} MHz`;
+      document.getElementById('lblSoilEps').textContent = `εr = ${SOIL_TYPES[state.soilKey].eps}`;
+      document.getElementById('calcVel').textContent = `${v.toFixed(4)} m/ns`;
+      document.getElementById('calcRes').textContent = `${vertRes.toFixed(3)} m`;
+      document.getElementById('physicsInsight1').textContent =
+        `Pada ${SOIL_TYPES[state.soilKey].name} (εr=${SOIL_TYPES[state.soilKey].eps}) dengan antena ${state.freqMHz} MHz, ` +
+        `kecepatan rambat gelombang adalah ${v.toFixed(3)} m/ns. ${SOIL_TYPES[state.soilKey].desc}`;
+
+      // Tahap 2 Info
+      const coeffEl = document.getElementById('reflectionCoeffVal');
+      coeffEl.textContent = R >= 0 ? `R = +${R.toFixed(2)}` : `R = ${R.toFixed(2)}`;
+      coeffEl.className = `font-mono font-bold text-sm px-2 py-0.5 rounded bg-gray-900 ${R >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('phaseExplanation').innerHTML = TARGET_TYPES[state.targetKey].desc;
+
+      // Tahap 3 Info
+      document.getElementById('challengeSoilInfo').textContent =
+        `${SOIL_TYPES[state.soilKey].name} (εr = ${SOIL_TYPES[state.soilKey].eps})`;
+
+      update3DPositions();
+      recordScanAtCurrentPosition();
+      renderRadargrams();
+    }
+
+    // Navigasi Tab 3 Tahap Pembelajaran
+    function switchTab(tabNum) {
+      state.activeTab = tabNum;
+      state.visitedTabs.add(tabNum);
+      document.getElementById('progressBadge').textContent = `${state.visitedTabs.size}/3`;
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const t = parseInt(btn.dataset.tab, 10);
+        if (t === tabNum) {
+          btn.className = 'tab-btn active-tab py-2.5 px-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 bg-amber-500 text-gray-950 shadow';
+        } else {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 text-gray-400 hover:text-white hover:bg-gray-800/70';
+        }
+      });
+
+      [1, 2, 3].forEach(num => {
+        const el = document.getElementById(`tabContent${num}`);
+        if (num === tabNum) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+
+      // Jika masuk Tab 3 untuk pertama kali dan belum dalam mode tantangan, picu skenario GenAI otomatis
+      if (tabNum === 3 && !state.isChallengeMode) {
+        generateGenAIScenario();
+      } else if (tabNum !== 3 && state.isChallengeMode) {
+        // Kembalikan visibilitas objek jika kembali belajar di Tahap 1/2
+        state.targetHidden = false;
+        state.isChallengeMode = false;
+      }
+
+      updateAllUI();
+    }
+
+    // =========================================================================
+    // 6. GENERATOR SKENARIO GENAI (ALGORITMIK + GEMINI API READY)
+    // =========================================================================
+    const LOCAL_SITE_TEMPLATES = [
+      {
+        site: 'Situs Candi Muaro Jambi (Lembah Sungai Batanghari)',
+        soil: 'aluvial',
+        narrative: 'Tim pelestari cagar budaya mendeteksi indikasi struktur peninggalan kuno di sektor barat candi. Lakukan pemindaian GPR untuk menentukan kedalaman dan jenis struktur tanpa merusak lapisan tanah aluvial.'
+      },
+      {
+        site: 'Kawasan Situs Kerajaan Tanjungpura (Lahan Gambut Kalimantan)',
+        soil: 'gambut',
+        narrative: 'Survei geofisika dilakukan di lahan gambut berair untuk melacak jejak peninggalan sejarah lama yang tertimbun. Perhatikan redaman sinyal yang kuat akibat tingginya konstanta dielektrik gambut.'
+      },
+      {
+        site: 'Situs Pesisir Trowulan & Teras Pasir Kuno',
+        soil: 'pasir',
+        narrative: 'Pemetaan non-destruktif pada endapan pasir kuno menunjukkan adanya anomali hiperbola tajam. Analisis waktu tempuh dua arah (TWT) dan polaritas fasa untuk mengidentifikasi objek terpendam.'
+      }
+    ];
+
+    async function generateGenAIScenario() {
+      const spinner = document.getElementById('aiSpinner');
+      spinner.classList.remove('hidden');
+
+      // Pilih template situs & parameter bawah permukaan acak yang realistis
+      const tpl = LOCAL_SITE_TEMPLATES[Math.floor(Math.random() * LOCAL_SITE_TEMPLATES.length)];
+      const targetKeys = ['bata', 'rongga', 'logam'];
+      const chosenTarget = targetKeys[Math.floor(Math.random() * targetKeys.length)];
+
+      // Posisi X acak antara 2.0m hingga 8.0m (kelipatan 0.2m)
+      const randX = Math.round((2.0 + Math.random() * 6.0) * 5) / 5;
+      // Kedalaman d acak antara 0.8m hingga 2.4m (kelipatan 0.1m)
+      const randD = Math.round((0.8 + Math.random() * 1.6) * 10) / 10;
+
+      state.soilKey = tpl.soil;
+      state.targetKey = chosenTarget;
+      state.targetX = randX;
+      state.targetD = randD;
+      state.isChallengeMode = true;
+      state.targetHidden = true; // Sembunyikan objek 3D agar mahasiswa menganalisis dari Radargram!
+
+      // Sinkronkan tampilan tombol soil di Tab 1 agar konsisten
+      syncSoilButtonsUI();
+      rebuildTargetMesh();
+
+      // Lakukan full-sweep scan otomatis secara instan agar B-Scan langsung menampilkan hiperbola tantangan
+      state.scannedColumns.clear();
+      for (let i = 0; i <= 200; i++) {
+        const scanX = i / 20;
+        state.scannedColumns.set(i, computeAScanTrace(scanX, 180, 80));
+      }
+
+      // Sembunyikan box feedback sebelumnya
+      document.getElementById('feedbackBox').classList.add('hidden');
+      document.getElementById('scenarioIdBadge').textContent = `Kasus #${String(state.scenarioCounter).padStart(2, '0')}`;
+      state.scenarioCounter++;
+
+      // Coba panggil Gemini API jika tersedia di lingkungan runtime; jika offline/tanpa key, gunakan narasi lokal cerdas
+      let narrativeFinal = `[${tpl.site}] ${tpl.narrative}`;
+      try {
+        const apiKey = "";
+        if (typeof fetch !== 'undefined') {
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+          const prompt = `Buat 2 kalimat singkat skenario survei arkeologi non-destruktif di ${tpl.site} menggunakan metode GPR pada ${SOIL_TYPES[tpl.soil].name} untuk mencari peninggalan sejarah tanpa menyebutkan jenis bendanya secara eksplisit.`;
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (aiText) narrativeFinal = `[${tpl.site}] ${aiText.trim()}`;
+          }
+        }
+      } catch (err) {
+        // Fallback halus ke narasi lokal tanpa mengganggu pengalaman pengguna
+      }
+
+      document.getElementById('aiNarrativeText').textContent = narrativeFinal;
+      spinner.classList.add('hidden');
+
+      // Tempatkan alat GPR dekat area tengah dan perbarui tampilan
+      state.posX = 5.0;
+      document.getElementById('sliderPosX').value = state.posX;
+      updateAllUI();
+    }
+
+    function verifyStudentInterpretation() {
+      const guessX = parseFloat(document.getElementById('inputGuessX').value) || 0;
+      const guessD = parseFloat(document.getElementById('inputGuessD').value) || 0;
+      const guessType = document.getElementById('inputGuessType').value;
+
+      state.guessX = guessX;
+      state.guessD = guessD;
+
+      // Buka objek asli pada penampang 3D untuk dibandingkan dengan pin prediksi!
+      state.targetHidden = false;
+      update3DPositions();
+
+      // Hitung akurasi posisi X, kedalaman d, dan jenis objek
+      const errX = Math.abs(guessX - state.targetX);
+      const errD = Math.abs(guessD - state.targetD);
+
+      const scoreX = Math.max(0, 35 - errX * 25);
+      const scoreD = Math.max(0, 40 - errD * 45);
+      const scoreType = (guessType === state.targetKey) ? 25 : 0;
+      const totalScore = Math.round(scoreX + scoreD + scoreType);
+
+      const fbBox = document.getElementById('feedbackBox');
+      const fbTitle = document.getElementById('feedbackTitle');
+      const fbBadge = document.getElementById('feedbackScoreBadge');
+      const fbBody = document.getElementById('feedbackBody');
+
+      fbBox.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-500/40', 'bg-amber-950/60', 'border-amber-500/40');
+      if (totalScore >= 80) {
+        fbBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40');
+        fbBadge.className = 'px-2 py-0.5 rounded font-mono text-[11px] bg-emerald-500 text-gray-950 font-bold';
+        fbBadge.textContent = 'SANGAT AKURAT';
+      } else {
+        fbBox.classList.add('bg-amber-950/60', 'border-amber-500/40');
+        fbBadge.className = 'px-2 py-0.5 rounded font-mono text-[11px] bg-amber-500 text-gray-950 font-bold';
+        fbBadge.textContent = 'PERLU KOREKSI';
+      }
+
+      const v = getWaveVelocity();
+      const twtTrue = getPeakTWT();
+      fbTitle.textContent = `Skor Interpretasi: ${totalScore} / 100`;
+      fbBody.innerHTML =
+        `<strong>Data Sebenarnya:</strong> Posisi X&#8320; = <strong>${state.targetX.toFixed(1)} m</strong>, ` +
+        `Kedalaman d = <strong>${state.targetD.toFixed(2)} m</strong> (TWT = ${twtTrue.toFixed(1)} ns, v = ${v.toFixed(3)} m/ns), ` +
+        `Objek: <strong>${TARGET_TYPES[state.targetKey].name}</strong>.<br/>` +
+        `<span class="text-gray-300 mt-1 block">Selisih estimasi Anda: &Delta;X = ${errX.toFixed(2)} m, &Delta;d = ${errD.toFixed(2)} m. Lihat perbandingan objek asli dengan Pin Prediksi hijau pada model 3D!</span>`;
+    }
+
+    // =========================================================================
+    // 7. MODE AR KAMERA LAPANGAN & EVENT LISTENERS
+    // =========================================================================
+    async function toggleARMode(enableAR) {
+      state.isARMode = enableAR;
+      const btnVR = document.getElementById('btnModeVR');
+      const btnAR = document.getElementById('btnModeAR');
+      const arOverlay = document.getElementById('arHudOverlay');
+      const videoEl = document.getElementById('arVideoFeed');
+
+      if (enableAR) {
+        btnAR.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500 text-gray-950 shadow transition flex items-center gap-1';
+        btnVR.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-gray-300 hover:text-white transition';
+        arOverlay.classList.remove('hidden');
+
+        // Jadikan latar Three.js transparan agar kamera atau grid AR terlihat di belakang penampang tanah
+        scene.background = null;
+        renderer.setClearColor(0x000000, 0);
+
+        // Coba akses kamera perangkat (jika didukung dan diizinkan pengguna)
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            videoEl.srcObject = stream;
+            videoEl.classList.remove('hidden');
+          } catch (e) {
+            // Jika izin kamera ditolak/tidak ada kamera, gunakan latar pola lapangan AR
+            videoEl.classList.add('hidden');
+            document.getElementById('threeContainer').classList.add('nusantara-pattern');
+          }
+        }
+      } else {
+        btnVR.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500 text-gray-950 shadow transition';
+        btnAR.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-gray-300 hover:text-white transition flex items-center gap-1';
+        arOverlay.classList.add('hidden');
+        document.getElementById('threeContainer').classList.remove('nusantara-pattern');
+
+        scene.background = new THREE.Color(0x070b12);
+        if (videoEl.srcObject) {
+          videoEl.srcObject.getTracks().forEach(track => track.stop());
+          videoEl.srcObject = null;
+        }
+        videoEl.classList.add('hidden');
+      }
+    }
+
+    function syncSoilButtonsUI() {
+      document.querySelectorAll('.soil-btn').forEach(btn => {
+        if (btn.dataset.soil === state.soilKey) {
+          btn.className = 'soil-btn w-full p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 flex items-center justify-between transition';
+        } else {
+          btn.className = 'soil-btn w-full p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 flex items-center justify-between transition';
+        }
+      });
+    }
+
+    function setupEventListeners() {
+      // Tab Navigation
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(parseInt(btn.dataset.tab, 10)));
+      });
+
+      // Slider Posisi X
+      const sliderX = document.getElementById('sliderPosX');
+      sliderX.addEventListener('input', (e) => {
+        state.posX = parseFloat(e.target.value);
+        updateAllUI();
+      });
+
+      // Auto-Scan Toggle
+      document.getElementById('btnAutoScan').addEventListener('click', () => {
+        state.isAutoScanning = !state.isAutoScanning;
+        document.getElementById('txtAutoScan').textContent = state.isAutoScanning ? 'Pause Scan' : 'Auto-Scan';
+      });
+
+      // Reset Scan B-Scan
+      document.getElementById('btnClearRadargram').addEventListener('click', () => {
+        state.scannedColumns.clear();
+        recordScanAtCurrentPosition();
+        renderRadargrams();
+      });
+
+      // Mode VR vs AR
+      document.getElementById('btnModeVR').addEventListener('click', () => toggleARMode(false));
+      document.getElementById('btnModeAR').addEventListener('click', () => toggleARMode(true));
+      document.getElementById('btnResetCam').addEventListener('click', () => {
+        camSpherical = { radius: 11.5, theta: 0.35, phi: 1.15 };
+        updateCameraPosition();
+      });
+
+      // Pilihan Frekuensi Antena (Tahap 1)
+      document.querySelectorAll('.freq-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.freqMHz = parseInt(btn.dataset.freq, 10);
+          document.querySelectorAll('.freq-btn').forEach(b => {
+            if (parseInt(b.dataset.freq, 10) === state.freqMHz) {
+              b.className = 'freq-btn p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition';
+            } else {
+              b.className = 'freq-btn p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 text-left transition';
+            }
+          });
+          // Re-render radargram yang sudah di-scan dengan frekuensi baru
+          const oldCols = Array.from(state.scannedColumns.keys());
+          state.scannedColumns.clear();
+          oldCols.forEach(col => state.scannedColumns.set(col, computeAScanTrace(col / 20, 180, 80)));
+          updateAllUI();
+        });
+      });
+
+      // Pilihan Jenis Tanah (Tahap 1)
+      document.querySelectorAll('.soil-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.soilKey = btn.dataset.soil;
+          syncSoilButtonsUI();
+          const oldCols = Array.from(state.scannedColumns.keys());
+          state.scannedColumns.clear();
+          oldCols.forEach(col => state.scannedColumns.set(col, computeAScanTrace(col / 20, 180, 80)));
+          updateAllUI();
+        });
+      });
+
+      // Pilihan Target Objek (Tahap 2)
+      document.querySelectorAll('.target-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.targetKey = btn.dataset.target;
+          state.targetX = 5.0;
+          state.targetD = 1.6;
+          state.targetHidden = false;
+          document.querySelectorAll('.target-btn').forEach(b => {
+            if (b.dataset.target === state.targetKey) {
+              b.className = 'target-btn p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 flex items-center justify-between transition';
+            } else {
+              b.className = 'target-btn p-2.5 rounded-xl border border-gray-700 bg-gray-800/60 hover:border-amber-500/50 flex items-center justify-between transition';
+            }
+          });
+          rebuildTargetMesh();
+          const oldCols = Array.from(state.scannedColumns.keys());
+          state.scannedColumns.clear();
+          oldCols.forEach(col => state.scannedColumns.set(col, computeAScanTrace(col / 20, 180, 80)));
+          updateAllUI();
+        });
+      });
+
+      // Tombol Snap ke Puncak Target (Tahap 2)
+      document.getElementById('btnSnapToTarget').addEventListener('click', () => {
+        state.posX = state.targetX;
+        document.getElementById('sliderPosX').value = state.posX;
+        updateAllUI();
+      });
+
+      // Tahap 3: Generate GenAI & Verifikasi Jawaban
+      document.getElementById('btnGenerateAI').addEventListener('click', generateGenAIScenario);
+      document.getElementById('btnVerifyAnswer').addEventListener('click', verifyStudentInterpretation);
+
+      // Live preview posisi Pin Prediksi 3D saat mahasiswa mengetik koordinat
+      document.getElementById('inputGuessX').addEventListener('input', (e) => {
+        state.guessX = parseFloat(e.target.value) || 0;
+        update3DPositions();
+      });
+      document.getElementById('inputGuessD').addEventListener('input', (e) => {
+        state.guessD = parseFloat(e.target.value) || 0;
+        update3DPositions();
+      });
+
+      // Modal Panduan
+      const modal = document.getElementById('helpModal');
+      document.getElementById('btnHelp').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('btnCloseHelp').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('btnGotItHelp').addEventListener('click', () => modal.classList.add('hidden'));
+
+      // Responsif Resize Window
+      window.addEventListener('resize', () => {
+        const container = document.getElementById('threeContainer');
+        if (camera && renderer && container) {
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+        renderRadargrams();
+      });
+    }
+
+    // =========================================================================
+    // 8. LOOP ANIMASI & TIMER SESI PEMBELAJARAN
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // 1. Auto-Scan pergerakan unit GPR di atas permukaan
+      if (state.isAutoScanning) {
+        state.posX += 0.03 * state.scanDir;
+        if (state.posX >= 10.0) {
+          state.posX = 10.0;
+          state.scanDir = -1;
+        } else if (state.posX <= 0.0) {
+          state.posX = 0.0;
+          state.scanDir = 1;
+        }
+        document.getElementById('sliderPosX').value = state.posX.toFixed(2);
+        updateAllUI();
+      }
+
+      // 2. Animasi Rambatan Gelombang EM dari Tx ke Bawah & Pantulan ke Rx
+      const v = getWaveVelocity();
+      wavePulseProgress += (0.014 * (v / 0.086));
+      if (wavePulseProgress > 1) wavePulseProgress = 0;
+
+      const worldX = state.posX - 5.0;
+      const maxDepthAnim = Math.min(3.4, state.targetD + 0.3);
+
+      // Gelombang datang (Tx -> bawah)
+      const downY = -wavePulseProgress * maxDepthAnim;
+      const scaleDown = 0.5 + wavePulseProgress * (2.6 * (400 / state.freqMHz) * 0.4 + 1.2);
+      txWaveRing.position.set(worldX - 0.15, downY, 0.2);
+      txWaveRing.scale.set(scaleDown, scaleDown, 1);
+      txWaveRing.material.opacity = (1 - wavePulseProgress) * 0.85;
+
+      // Gelombang pantul (Target -> Rx)
+      const targetWorldX = state.targetX - 5.0;
+      const targetWorldY = -state.targetD;
+      const upProgress = (wavePulseProgress + 0.5) % 1;
+      const reflX = targetWorldX + (worldX + 0.15 - targetWorldX) * upProgress;
+      const reflY = targetWorldY + (0 - targetWorldY) * upProgress;
+      const scaleUp = 0.4 + upProgress * 1.6;
+      rxWaveRing.position.set(reflX, reflY, 0.25);
+      rxWaveRing.scale.set(scaleUp, scaleUp, 1);
+
+      // Warna gelombang pantul mencerminkan pembalikan fasa (Emas = normal, Merah/Rose = terbalik)
+      const R = getReflectionCoefficient();
+      rxWaveRing.material.color.setHex(R < 0 ? 0xf43f5e : 0xfbbf24);
+      rxWaveRing.material.opacity = (1 - upProgress) * (Math.abs(R) * 0.95);
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    // Timer Durasi Pembelajaran 15-20 Menit
+    setInterval(() => {
+      state.sessionSeconds++;
+      const mins = String(Math.floor(state.sessionSeconds / 60)).padStart(2, '0');
+      const secs = String(state.sessionSeconds % 60).padStart(2, '0');
+      document.getElementById('sessionTimer').textContent = `${mins}:${secs}`;
+    }, 1000);
+
+    // Jalankan inisialisasi saat halaman dimuat penuh
+    window.onload = function () {
+      initThreeJS();
+      setupEventListeners();
+      // Isi sebagian scan awal (0m - 2m) agar mahasiswa langsung melihat tampilan radargram
+      for (let i = 0; i <= 40; i++) {
+        state.scannedColumns.set(i, computeAScanTrace(i / 20, 180, 80));
+      }
+      updateAllUI();
+      animate();
+    };
+  </script>
+</body>
+</html>
